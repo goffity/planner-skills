@@ -267,6 +267,18 @@ Use three-point estimation when:
 
 For most tasks, T-shirt sizing is sufficient. Only apply three-point when asked or when uncertainty is high.
 
+**Jira story points and priority.** Every Jira ticket is created with labels, story points and a priority (`jira-client.sh` refuses a create command without `--labels`, `--points` and `--priority`; Epics need labels only, because the RUAYS Epic create screen has no priority or story point field). Convert the plan's values:
+
+| Plan | Jira |
+|------|------|
+| Effort S or M (half a day or less) | `--points 1` |
+| Effort L (about a day) | `--points 2` |
+| Effort XL | `--points 3` (2–3 days), `5` (about a week, or two repos / a migration), `8` (large and uncertain — split it instead) |
+| Parent task | sum of its subtasks, rounded to 1, 2, 3, 5 or 8 |
+| Priority high | `--priority High` — or `Highest` when production is broken, money is wrong, or it fixes a security hole |
+| Priority medium | `--priority Medium` |
+| Priority low | `--priority Low` — or `Lowest` for nice-to-have |
+
 Order subtasks by dependency — independent subtasks first, dependent ones after their prerequisites. Write acceptance criteria for each subtask so it's clear when it's "done."
 
 **Monorepo example:**
@@ -487,13 +499,15 @@ Read `references/templates.md` to select the right issue body template based on 
 
 **Label Selection Rules:**
 
-Labels MUST match the actual services/repos being modified in each task — NOT the service that is affected indirectly. For example:
-- If a task only modifies `kol-frontend` code → label `Frontend` only
-- If a task modifies `kol-backend` code → label `Backend` only
-- If a task modifies both → label both `Frontend,Backend`
+Every ticket gets labels. Labels are lowercase and name the repos actually modified in the task plus the work area — NOT the service that is affected indirectly. For example:
+- If a task only modifies `kol-frontend` code → `kol-frontend` (+ work area such as `deposit`, `withdraw`, `slip`, `report`, `bug`, `security`)
+- If a task modifies `kol-backend` code → `kol-backend` (+ work area)
+- If a task modifies both → `kol-frontend,kol-backend` (+ work area)
 - Do NOT add labels for services that are only called/consumed but not modified (e.g., don't add `kol-player` just because the frontend serves player pages)
+- Do NOT use broad labels such as `Backend` / `Frontend`
+- Tickets from the same plan share one group label (e.g. `deposit-callback`)
 
-Check the available labels list from project memory and only use labels that exist. When in doubt, use fewer, more accurate labels rather than more, less accurate ones.
+Check the labels already in use (project memory or Jira) before inventing a new one. When in doubt, use fewer, more accurate labels rather than more, less accurate ones.
 
 **Pass 1 — Create parent tasks first, then subtasks:**
 
@@ -520,52 +534,25 @@ Subtask of [parent title]
 
 For **Jira**:
 
-1. Create parent task issues first:
+1. Create parent task issues first (Bug → `create-bug`, Story → `create-story`, Epic → `create-epic` follow the `/jira` skill):
 ```bash
-$JIRA_SCRIPT create "[PROJECT]" "[title]" "[body]" "[type]"
+$JIRA_SCRIPT create "[PROJECT]" "[title]" "[body]" "[type]" \
+  --labels "[labels]" --points [N] --priority [Priority]
 ```
 
 2. Then create subtasks under the parent:
 ```bash
-$JIRA_SCRIPT create "[PROJECT]" "[subtask title]" "[body]" "Sub-task" --parent "[PARENT_KEY]"
+$JIRA_SCRIPT create-subtask "[PARENT_KEY]" "[subtask title]" "[body]" \
+  --labels "[labels]" --points [N] --priority [Priority]
 ```
-If `--parent` is not supported by the script, create as regular issues and link them:
-```bash
-$JIRA_SCRIPT link "is-subtask-of" "[SUBTASK_KEY]" "[PARENT_KEY]"
-```
+
+If the script rejects `--priority` it is an old copy — use `~/.claude/skills/dev-km/scripts/jira-client.sh` instead. Never create a ticket without the three values and patch it later.
 
 Keep a mapping of task ID to issue number/key as you create them.
 
-**Pass 2 — Update dependencies, priority, and plan file:**
+**Pass 2 — Update dependencies and plan file:**
 
 After all issues exist, go back and:
-
-**Priority (Jira only):**
-
-`jira-client.sh` does not support `--priority` flag when creating issues — all issues default to "Medium". You MUST update priority via Jira REST API after creation to match the plan.
-
-Priority ID mapping:
-- `1` = Highest
-- `2` = High
-- `3` = Medium (default — no update needed)
-- `4` = Low
-- `5` = Lowest
-
-Load Jira credentials and update priority for each issue:
-```bash
-source <(grep -E '^(JIRA_DOMAIN|JIRA_EMAIL|JIRA_API_TOKEN)=' .jira-config 2>/dev/null || \
-         grep -E '^(JIRA_DOMAIN|JIRA_EMAIL|JIRA_API_TOKEN)=' ~/.config/claude-km/jira.conf 2>/dev/null)
-AUTH=$(echo -n "${JIRA_EMAIL}:${JIRA_API_TOKEN}" | base64)
-
-# Update priority for each issue that is NOT Medium
-for issue in [ISSUE_KEYS_WITH_HIGH_PRIORITY]; do
-    curl -s -X PUT \
-        -H "Authorization: Basic $AUTH" \
-        -H "Content-Type: application/json" \
-        -d '{"fields":{"priority":{"id":"2"}}}' \
-        "https://${JIRA_DOMAIN}/rest/api/3/issue/${issue}"
-done
-```
 
 **Dependencies:**
 
