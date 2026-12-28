@@ -267,7 +267,7 @@ Use three-point estimation when:
 
 For most tasks, T-shirt sizing is sufficient. Only apply three-point when asked or when uncertainty is high.
 
-**Jira story points and priority.** Every Jira ticket is created with labels, story points and a priority (`jira-client.sh` refuses a create command without `--labels`, `--points` and `--priority`; Epics need only labels and priority). Convert the plan's values:
+**Jira story points and priority.** Every Jira ticket is created with labels, story points and a priority (`jira-client.sh` refuses a create command without `--labels`, `--points` and `--priority`; Epics need labels only, because the RUAYS Epic create screen has no priority or story point field). Convert the plan's values:
 
 | Plan | Jira |
 |------|------|
